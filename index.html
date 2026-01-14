@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead City Library</title>
+
+<style>
+:root {
+  --bg: linear-gradient(135deg, #12002b, #2b0057);
+  --card: #1c003d;
+  --accent: #bb86fc;
+  --text: white;
+}
+
+.light {
+  --bg: #f4f4f4;
+  --card: white;
+  --accent: #6200ee;
+  --text: black;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.page {
+  width: 100%;
+  max-width: 420px;
+  padding: 20px;
+  display: none;
+}
+
+.active { display: block; }
+
+.card {
+  background: var(--card);
+  padding: 20px;
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: 0 0 20px rgba(0,0,0,0.5);
+}
+
+h2, h3 { color: var(--accent); }
+
+input, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 8px;
+  border: none;
+  font-size: 16px;
+}
+
+input {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--accent);
+}
+
+button {
+  background: var(--accent);
+  color: black;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.nav {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  max-width: 420px;
+  background: #1a0033;
+  display: none;
+  justify-content: space-around;
+  padding: 10px 0;
+}
+
+.book {
+  padding: 10px;
+  border-bottom: 1px solid var(--accent);
+}
+</style>
+</head>
+
+<body>
+
+<div class="page active" id="splash">
+  <div class="card">
+    <h2>📚 Lead City Library</h2>
+    <p>Loading...</p>
+  </div>
+</div>
+
+<div class="page" id="role">
+  <div class="card">
+    <h3>Select Role</h3>
+    <button onclick="show('staffLogin')">Staff</button>
+    <button onclick="show('studentLogin')">Student</button>
+    <button onclick="toggleTheme()">Toggle Dark/Light</button>
+  </div>
+</div>
+
+<div class="page" id="staffLogin">
+  <div class="card">
+    <h3>Staff Login</h3>
+    <input id="staffName" placeholder="Staff name">
+    <button onclick="staffLogin()">Login</button>
+  </div>
+</div>
+
+<div class="page" id="studentLogin">
+  <div class="card">
+    <h3>Student Login</h3>
+    <input id="studentName" placeholder="Student name">
+    <button onclick="studentLogin()">Login</button>
+  </div>
+</div>
+
+<div class="page" id="staffDash">
+  <div class="card">
+    <h3>Staff Dashboard</h3>
+    <p id="staffWelcome"></p>
+    <button onclick="show('issuePage')">Issue Book</button>
+    <button onclick="loadHistory()">View History</button>
+  </div>
+</div>
+
+<div class="page" id="issuePage">
+  <div class="card">
+    <h3>Issue Book</h3>
+    <input id="issueStudent" placeholder="Student name">
+    <input id="issueBook" placeholder="Book title">
+    <input type="date" id="issueDue">
+    <button onclick="issueBookNow()">Issue</button>
+  </div>
+</div>
+
+<div class="page" id="thankPage">
+  <div class="card">
+    <h3>Book Issued 🎉</h3>
+    <p id="thankText"></p>
+    <img id="bookCover" width="120">
+    <button onclick="show('issuePage')">Issue Another</button>
+  </div>
+</div>
+
+<div class="page" id="historyPage">
+  <div class="card">
+    <h3>Issued Books</h3>
+    <input id="search" placeholder="Search..." onkeyup="searchBooks()">
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<div class="page" id="studentDash">
+  <div class="card">
+    <h3>My Books</h3>
+    <div id="studentBooks"></div>
+  </div>
+</div>
+
+<div class="nav" id="nav">
+  <button onclick="show('staffDash')">Home</button>
+  <button onclick="show('issuePage')">Issue</button>
+  <button onclick="loadHistory()">History</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+let historyData = JSON.parse(localStorage.getItem("history")) || [];
+
+function show(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+setTimeout(() => show("role"), 1500);
+
+function toggleTheme() {
+  document.body.classList.toggle("light");
+}
+
+function staffLogin() {
+  let name = staffName.value;
+  if (!name) return alert("Enter name");
+  staffWelcome.innerText = "Welcome, " + name;
+  nav.style.display = "flex";
+  show("staffDash");
+}
+
+function studentLogin() {
+  let name = studentName.value;
+  if (!name) return alert("Enter name");
+  localStorage.setItem("student", name);
+  loadStudentBooks();
+  show("studentDash");
+}
+
+function issueBookNow() {
+  let s = issueStudent.value;
+  let b = issueBook.value;
+  let d = issueDue.value;
+  if (!s || !b || !d) return alert("Fill all fields");
+
+  historyData.push({student: s, book: b, due: d});
+  localStorage.setItem("history", JSON.stringify(historyData));
+
+  thankText.innerText = `${s} borrowed "${b}" (Due: ${d})`;
+
+  fetch("https://www.googleapis.com/books/v1/volumes?q=" + b)
+    .then(r => r.json())
+    .then(data => {
+      if (data.items && data.items[0].volumeInfo.imageLinks) {
+        bookCover.src = data.items[0].volumeInfo.imageLinks.thumbnail;
+      }
+    });
+
+  show("thankPage");
+}
+
+function loadHistory() {
+  let list = historyList;
+  list.innerHTML = "";
+  historyData.forEach(h => {
+    let div = document.createElement("div");
+    div.className = "book";
+    div.innerHTML = `<strong>${h.book}</strong><br>${h.student}<br>Due: ${h.due}`;
+    list.appendChild(div);
+  });
+  show("historyPage");
+}
+
+function searchBooks() {
+  let q = search.value.toLowerCase();
+  let list = historyList;
+  list.innerHTML = "";
+  historyData.filter(h => 
+    h.book.toLowerCase().includes(q) || 
+    h.student.toLowerCase().includes(q)
+  ).forEach(h => {
+    let div = document.createElement("div");
+    div.className = "book";
+    div.innerHTML = `<strong>${h.book}</strong><br>${h.student}<br>Due: ${h.due}`;
+    list.appendChild(div);
+  });
+}
+
+function loadStudentBooks() {
+  let s = localStorage.getItem("student");
+  let container = studentBooks;
+  container.innerHTML = "";
+  historyData.filter(h => h.student === s).forEach(b => {
+    let div = document.createElement("div");
+    div.className = "book";
+    div.innerHTML = `${b.book}<br>Due: ${b.due}`;
+    container.appendChild(div);
+  });
+}
+
+function logout() {
+  nav.style.display = "none";
+  show("role");
+}
+</script>
+
+</body>
+</html>
